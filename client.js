@@ -5,9 +5,9 @@
 
 "use strict";
 
-// S2068 – hardcoded credentials
-const API_KEY    = "sk-prod-Xy7mN3qP9wLkRt2vBc1oJd";
-const DB_PASS    = "Mysql@dmin2024";
+// Credentials are read from the environment instead of being hardcoded (S2068)
+const API_KEY    = process.env.API_KEY;
+const DB_PASS    = process.env.DB_PASS;
 
 // -------------------------------------------------------------------------
 // eval()/Function() with user-controlled input – S1523
@@ -23,18 +23,24 @@ function parseSafeExpression(expr, context) {
     }
 
     function skipSpaces() {
-        while (pos < expr.length && expr[pos] === " ") pos++;
+        while (pos < expr.length && expr[pos] === " ") {
+            pos++;
+        }
     }
 
     function parseNumber() {
         const start = pos;
-        while (pos < expr.length && (/\d/.test(expr[pos]) || expr[pos] === ".")) pos++;
+        while (pos < expr.length && (/\d/.test(expr[pos]) || expr[pos] === ".")) {
+            pos++;
+        }
         return Number.parseFloat(expr.slice(start, pos));
     }
 
     function parseIdentifier() {
         const start = pos;
-        while (pos < expr.length && /[A-Za-z0-9_$.]/.test(expr[pos])) pos++;
+        while (pos < expr.length && /[A-Za-z0-9_$.]/.test(expr[pos])) {
+            pos++;
+        }
         const path = expr.slice(start, pos).split(".");
         let value = context;
         for (const key of path) {
@@ -53,7 +59,9 @@ function parseSafeExpression(expr, context) {
             pos++;
             const value = parseExpression();
             skipSpaces();
-            if (peek() !== ")") throw new Error("Expected closing parenthesis");
+            if (peek() !== ")") {
+                throw new Error("Expected closing parenthesis");
+            }
             pos++;
             return value;
         }
