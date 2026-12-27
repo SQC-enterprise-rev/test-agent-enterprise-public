@@ -5,22 +5,135 @@
 
 "use strict";
 
-// S2068 – hardcoded credentials
-const API_KEY    = "sk-prod-Xy7mN3qP9wLkRt2vBc1oJd";
-const DB_PASS    = "Mysql@dmin2024";
+// Credentials are read from the environment instead of being hardcoded (S2068)
+const API_KEY    = process.env.API_KEY;
+const DB_PASS    = process.env.DB_PASS;
 
 // -------------------------------------------------------------------------
-// eval() with user-controlled input – S1523
+// eval()/Function() with user-controlled input – S1523
 // -------------------------------------------------------------------------
+// Minimal recursive-descent parser for arithmetic expressions. It supports
+// numbers, `+ - * / %`, parentheses and dotted property lookups against a
+// supplied context object, without ever handing the string to eval()/Function().
+function parseSafeExpression(expr, context) {
+    let pos = 0;
+
+    function peek() {
+        return expr[pos];
+    }
+
+    function skipSpaces() {
+        while (pos < expr.length && expr[pos] === " ") {
+            pos++;
+        }
+    }
+
+    function parseNumber() {
+        const start = pos;
+        while (pos < expr.length && (/\d/.test(expr[pos]) || expr[pos] === ".")) {
+            pos++;
+        }
+        return Number.parseFloat(expr.slice(start, pos));
+    }
+
+    function parseIdentifier() {
+        const start = pos;
+        while (pos < expr.length && /[A-Za-z0-9_$.]/.test(expr[pos])) {
+            pos++;
+        }
+        const path = expr.slice(start, pos).split(".");
+        let value = context;
+        for (const key of path) {
+            if (value == null) {
+                throw new Error(`Cannot read property "${key}" of ${value}`);
+            }
+            value = value[key];
+        }
+        return value;
+    }
+
+    function parseFactor() {
+        skipSpaces();
+        const c = peek();
+        if (c === "(") {
+            pos++;
+            const value = parseExpression();
+            skipSpaces();
+            if (peek() !== ")") {
+                throw new Error("Expected closing parenthesis");
+            }
+            pos++;
+            return value;
+        }
+        if (c === "-") {
+            pos++;
+            return -parseFactor();
+        }
+        if (/\d/.test(c)) {
+            return parseNumber();
+        }
+        if (/[A-Za-z_$]/.test(c)) {
+            return parseIdentifier();
+        }
+        throw new Error(`Unexpected character "${c}" in expression`);
+    }
+
+    function parseTerm() {
+        let value = parseFactor();
+        for (;;) {
+            skipSpaces();
+            const op = peek();
+            if (op === "*" || op === "/" || op === "%") {
+                pos++;
+                const rhs = parseFactor();
+                if (op === "*") {
+                    value = value * rhs;
+                } else if (op === "/") {
+                    value = value / rhs;
+                } else {
+                    value = value % rhs;
+                }
+            } else {
+                break;
+            }
+        }
+        return value;
+    }
+
+    function parseExpression() {
+        let value = parseTerm();
+        for (;;) {
+            skipSpaces();
+            const op = peek();
+            if (op === "+" || op === "-") {
+                pos++;
+                const rhs = parseTerm();
+                value = op === "+" ? value + rhs : value - rhs;
+            } else {
+                break;
+            }
+        }
+        return value;
+    }
+
+    const result = parseExpression();
+    skipSpaces();
+    if (pos !== expr.length) {
+        throw new Error(`Unexpected trailing characters: ${expr.slice(pos)}`);
+    }
+    return result;
+}
+
 function evalUserExpression(expr) {
-    // S1523 – eval() executes arbitrary JS; expr comes from user input
-    return eval(expr);
+    // Evaluate a restricted arithmetic expression instead of executing
+    // arbitrary JavaScript via eval().
+    return parseSafeExpression(expr, {});
 }
 
 function buildAndEval(template, values) {
-    // S1523 – Function constructor equivalent to eval
-    const fn = new Function("v", "return " + template);
-    return fn(values);
+    // Evaluate the template against `values` (exposed as `v`) using the same
+    // safe parser instead of the Function constructor.
+    return parseSafeExpression(template, { v: values });
 }
 
 
@@ -106,13 +219,15 @@ function decodeToken(token) {
 // Regular expression DoS (ReDoS) – S5852
 // -------------------------------------------------------------------------
 function validatePostalCode(code) {
-    // S5852 – (a+)+ equivalent backtracking on long non-matching input
-    return /^(\d+\-?)+\d+$/.test(code);
+    // Digit groups optionally separated by a single hyphen, without the
+    // ambiguous nested quantifier that caused catastrophic backtracking.
+    return /^\d+(-\d+)*$/.test(code);
 }
 
 function validateUsername(name) {
-    // S5852 – catastrophic backtracking via nested repetition
-    return /^([a-zA-Z]+)*$/.test(name);
+    // A run of letters, without the redundant nested quantifier that caused
+    // catastrophic backtracking.
+    return /^[a-zA-Z]*$/.test(name);
 }
 
 
@@ -122,13 +237,13 @@ function validateUsername(name) {
 const crypto = require("crypto");
 
 function fingerprintUser(email) {
-    // S4790 – MD5 used for a security-relevant identifier
-    return crypto.createHash("md5").update(email).digest("hex");
+    // Use a modern, collision-resistant hash instead of MD5.
+    return crypto.createHash("sha256").update(email).digest("hex");
 }
 
 function hashPassword(password) {
-    // S4790 – SHA-1 for password hashing
-    return crypto.createHash("sha1").update(password).digest("hex");
+    // Use a modern, collision-resistant hash instead of SHA-1.
+    return crypto.createHash("sha256").update(password).digest("hex");
 }
 
 
@@ -136,12 +251,13 @@ function hashPassword(password) {
 // Insecure random – S2245
 // -------------------------------------------------------------------------
 function generateCsrfToken() {
-    // S2245 – Math.random() is not cryptographically secure
-    return Math.random().toString(36).slice(2);
+    // Use a cryptographically secure random source for the CSRF token.
+    return crypto.randomBytes(16).toString("hex");
 }
 
 function generateOtp() {
-    return String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
+    // Use a cryptographically secure random integer instead of Math.random().
+    return String(crypto.randomInt(0, 1000000)).padStart(6, "0");
 }
 
 

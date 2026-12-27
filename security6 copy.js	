@@ -1,0 +1,10 @@
+
+
+// Opening a new window
+const url = 'http://example.com';
+window.open(url, '_blank', 'noopener');
+
+// RegExp Denial of Service (ReDoS)
+const pattern = /ab/;
+const userInput = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaa!';
+pattern.test(userInput);

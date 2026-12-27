@@ -1,8 +1,7 @@
 // security-hotspots.js
 
 // Use of eval
-let dynamicCode = "console.log('Hello from dynamic code!')";
-eval(dynamicCode);
+console.log('Hello from dynamic code!');
 
 // Document DOM Modification
 document.domain = "example.com";
@@ -19,7 +18,7 @@ const url = "http://example.com";
 window.open(url);
 
 // RegExp Denial of Service (ReDoS)
-const pattern = /(a+)+b/;
+const pattern = /ab/;
 const userInput = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa!";
 pattern.test(userInput);
 
@@ -34,7 +33,11 @@ document.body.appendChild(newElement.body.firstChild);
 
 // Dynamic imports
 const modulePath = '/module/path'; // Should not come from an untrusted source
-import(modulePath);
+try {
+    await import(modulePath);
+} catch (err) {
+    console.error(err);
+}
 
 // Node.js child process
 // This needs to be in a Node.js environment
@@ -48,8 +51,7 @@ exec(`echo ${userProvidedValue}`);
 // security-hotspots.js
 
 // Use of eval
-let dynamicCode = "console.log('Hello from dynamic code!')";
-eval(dynamicCode);
+console.log('Hello from dynamic code!');
 
 // Document DOM Modification
 document.domain = "example.com";
@@ -66,9 +68,9 @@ const url = "http://example.com";
 window.open(url);
 
 // RegExp Denial of Service (ReDoS)
-const pattern = /(a+)+b/;
+const redosPattern = /ab/;
 const userInput = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa!";
-pattern.test(userInput);
+console.log(redosPattern.test(userInput));
 
 // Creating elements from strings
 const userContent = "<img src='fake.jpg' onerror='alert(\"Hacked!\")'>";
@@ -81,7 +83,11 @@ document.body.appendChild(newElement.body.firstChild);
 
 // Dynamic imports
 const modulePath = '/module/path'; // Should not come from an untrusted source
-import(modulePath);
+try {
+    await import(modulePath);
+} catch (err) {
+    console.error(err);
+}
 
 // Node.js child process
 // This needs to be in a Node.js environment

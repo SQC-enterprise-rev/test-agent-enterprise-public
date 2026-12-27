@@ -1,0 +1,8 @@
+
+    }
+}
+
+console.log('This is not good.');
+
+setTimeout(() => {
+    console.log('This is a delayed log.');
